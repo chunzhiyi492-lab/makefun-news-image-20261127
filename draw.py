@@ -7,7 +7,7 @@ Fully deterministic: no randomness, no clock, no network. Running this
 script twice produces byte-identical output.
 """
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 
@@ -81,8 +81,8 @@ def wrap_text(draw, text, font, max_width):
     return lines
 
 
-def draw_wire_globe(draw, centre, radius, colour, width=3):
-    """Gold wireframe globe: outer circle plus two ellipses."""
+def draw_wire_globe(img, draw, centre, radius, colour, width=3):
+    """Gold wireframe globe: outer circle, two ellipses, one tilted meridian."""
     cx, cy = centre
     box = [cx - radius, cy - radius, cx + radius, cy + radius]
     draw.ellipse(box, outline=colour, width=width)
@@ -92,6 +92,17 @@ def draw_wire_globe(draw, centre, radius, colour, width=3):
     draw.ellipse([cx - flat, cy - radius, cx + flat, cy + radius],
                  outline=colour, width=width)
     draw.line([cx - radius, cy, cx + radius, cy], fill=colour, width=width)
+    # One more meridian, tilted 45 degrees: drawn tall on its own layer,
+    # rotated, then pasted so the globe reads as a sphere, not a flat disc.
+    side = 2 * radius + 8
+    layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    layer_draw = ImageDraw.Draw(layer)
+    rgba = ImageColor.getrgb(colour) + (255,)
+    layer_draw.ellipse([side // 2 - flat, 4, side // 2 + flat, side - 4],
+                       outline=rgba, width=width)
+    layer = layer.rotate(45, resample=Image.BICUBIC,
+                         center=(side // 2, side // 2))
+    img.paste(layer, (cx - side // 2, cy - side // 2), layer)
 
 
 def draw_story_card(draw, origin, story):
@@ -142,7 +153,7 @@ def draw_page():
 
     title_font = load_font("DejaVuSerif-Bold.ttf", 48)
     draw.text((24, 16), TITLE, font=title_font, fill="white", anchor="la")
-    draw_wire_globe(draw, (928, 74), 44, GOLD)
+    draw_wire_globe(img, draw, (928, 74), 44, GOLD)
 
     date_font = load_font("DejaVuSans-Bold.ttf", 30)
     draw.text((24, 72), DATE_LINE, font=date_font, fill=GOLD, anchor="la")
